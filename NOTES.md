@@ -10,6 +10,7 @@ not finished yet.
 - Profile screens.
 - Demo likes, hiding posts and blocking.
 - Search students by username and send, accept or cancel friend requests.
+- Built-in camera with a photo preview and a draft in the home feed.
 - A campus challenges section.
 
 ## Services added
@@ -25,6 +26,7 @@ not finished yet.
 - The notification is triggered, but the banner gives an error when
   trying to show it. This still needs fixing.
 - Likes, hidden posts and blocks are only saved for the current session.
+- Camera drafts are only kept for the current session.
 - Firestore rules need to be deployed for friend requests and circles to work.
 - The feed still uses a placeholder image.
 

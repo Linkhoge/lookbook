@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:camera/camera.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -13,6 +14,7 @@ import '../models/in_app_notification.dart';
 import '../services/demo_social_state.dart';
 import '../services/in_app_notification_service.dart';
 
+import 'camera_screen.dart';
 import 'friend_circles_screen.dart';
 import 'profile_screen.dart';
 import 'radar_challenge.dart';
@@ -46,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final _social = DemoSocialState.instance;
   final List<_HeartBurst> _hearts = [];
+  XFile? _cameraDraft;
 
   Timer? _loginNotificationTimer;
 
@@ -207,6 +210,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCamera() async {
+    final photo = await Navigator.of(context).push<XFile>(
+      MaterialPageRoute(builder: (_) => const CameraScreen()),
+    );
+
+    if (!mounted || photo == null) return;
+    setState(() => _cameraDraft = photo);
+    _message('photo added to your drafts');
   }
 
   void _doubleLike() {
@@ -709,6 +722,72 @@ class _HomeScreenState extends State<HomeScreen> {
     return const FriendCirclesScreen();
   }
 
+  Widget _cameraDraftCard() {
+    final photo = _cameraDraft;
+    if (photo == null) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 58,
+              height: 58,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: FutureBuilder(
+                  future: photo.readAsBytes(),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const ColoredBox(
+                        color: Color(0xFFEFF1F7),
+                        child: Icon(Icons.image_outlined, color: _muted),
+                      );
+                    }
+                    return Image.memory(snapshot.data!, fit: BoxFit.cover);
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Photo draft',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Ready for your lookbook',
+                    style: TextStyle(color: _muted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Remove draft',
+              onPressed: () => setState(() => _cameraDraft = null),
+              icon: const Icon(Icons.close, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _feed() {
     if (_feedTab == 1) {
       return _friends();
@@ -720,6 +799,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return ListView(
       children: [
+        _cameraDraftCard(),
         _challengeBanner(),
         if (_social.blocked || _social.postsHidden)
           Padding(
@@ -826,38 +906,63 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               children: [
                 Expanded(child: _body()),
-                BottomNavigationBar(
-                  currentIndex: _tab,
-                  onTap: (index) {
-                    setState(() {
-                      _tab = index;
-                    });
-                  },
-                  type: BottomNavigationBarType.fixed,
-                  backgroundColor: Colors.white,
-                  selectedItemColor: _ink,
-                  unselectedItemColor: _muted,
-                  selectedFontSize: 10,
-                  unselectedFontSize: 10,
-                  elevation: 0,
-                  items: const [
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.home_outlined),
-                      label: 'Home',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.checkroom_outlined),
-                      label: 'Wardrobe',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.menu_book_outlined),
-                      label: 'Lookbook',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(Icons.person_outline),
-                      label: 'Profile',
-                    ),
-                  ],
+                SizedBox(
+                  height: 66,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
+                    children: [
+                      BottomNavigationBar(
+                        currentIndex: _tab,
+                        onTap: (index) => setState(() => _tab = index),
+                        type: BottomNavigationBarType.fixed,
+                        backgroundColor: Colors.white,
+                        selectedItemColor: _ink,
+                        unselectedItemColor: _muted,
+                        selectedFontSize: 10,
+                        unselectedFontSize: 10,
+                        elevation: 0,
+                        items: const [
+                          BottomNavigationBarItem(
+                            icon: Icon(Icons.home_outlined),
+                            label: 'Home',
+                          ),
+                          BottomNavigationBarItem(
+                            icon: Icon(Icons.checkroom_outlined),
+                            label: 'Wardrobe',
+                          ),
+                          BottomNavigationBarItem(
+                            icon: Icon(Icons.menu_book_outlined),
+                            label: 'Lookbook',
+                          ),
+                          BottomNavigationBarItem(
+                            icon: Icon(Icons.person_outline),
+                            label: 'Profile',
+                          ),
+                        ],
+                      ),
+                      Positioned(
+                        top: 0,
+                        child: Material(
+                          color: _ink,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: _openCamera,
+                            customBorder: const CircleBorder(),
+                            child: const SizedBox(
+                              width: 54,
+                              height: 54,
+                              child: Icon(
+                                Icons.camera_alt_outlined,
+                                color: Colors.white,
+                                size: 25,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

@@ -40,6 +40,7 @@ dependencies:
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
   geolocator: ^14.1.2
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
