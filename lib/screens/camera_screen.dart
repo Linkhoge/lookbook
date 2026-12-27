@@ -32,6 +32,7 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _startCamera() async {
     if (_starting || !mounted) return;
     _starting = true;
+    CameraController? candidate;
 
     try {
       if (_cameras.isEmpty) {
@@ -51,6 +52,7 @@ class _CameraScreenState extends State<CameraScreen>
         ResolutionPreset.high,
         enableAudio: false,
       );
+      candidate = controller;
 
       await controller.initialize();
       await controller.setFlashMode(_flashMode);
@@ -63,7 +65,9 @@ class _CameraScreenState extends State<CameraScreen>
         _controller = controller;
         _error = null;
       });
+      candidate = null;
     } on CameraException catch (error) {
+      if (candidate != null) unawaited(candidate.dispose());
       if (mounted) {
         setState(() {
           _error = switch (error.code) {
@@ -76,6 +80,7 @@ class _CameraScreenState extends State<CameraScreen>
         });
       }
     } catch (_) {
+      if (candidate != null) unawaited(candidate.dispose());
       if (mounted) {
         setState(() => _error = 'The camera could not be opened. Try again.');
       }
@@ -351,6 +356,12 @@ class _PhotoReviewScreen extends StatelessWidget {
                 child: FutureBuilder(
                   future: photo.readAsBytes(),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'could not open this photo',
+                        style: TextStyle(color: Colors.white),
+                      );
+                    }
                     if (!snapshot.hasData) {
                       return const CircularProgressIndicator(
                         color: Colors.white,
