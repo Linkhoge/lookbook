@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'home_screen.dart';
+import 'auth_guard.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -102,8 +103,8 @@ class _LoginScreenState extends State<LoginScreen> {
             .get();
 
         if (profile.exists) {
-          destination = const HomeScreen(
-          showLoginNotification: true,
+          destination = const AuthGuard(
+            child: HomeScreen(showLoginNotification: true),
           );
         }
       }

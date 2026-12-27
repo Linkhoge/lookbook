@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../services/password_breach_service.dart';
 import '../validators/signup_validators.dart';
 import 'home_screen.dart';
+import 'auth_guard.dart';
 import 'login_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -221,7 +222,7 @@ class _SignUpScreenState extends State<SignUpScreen>
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => const HomeScreen(),
+        builder: (_) => const AuthGuard(child: HomeScreen()),
       ),
       (_) => false,
     );
