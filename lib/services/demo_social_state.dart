@@ -11,7 +11,6 @@ class DemoSocialState extends ChangeNotifier {
   static final instance = DemoSocialState._();
 
   bool liked = false;
-  bool requestPending = false;
   bool blocked = false;
   bool postsHidden = false;
 
@@ -27,19 +26,8 @@ class DemoSocialState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleRequest() {
-    if (blocked) return;
-    requestPending = !requestPending;
-    notifyListeners();
-  }
-
   void toggleBlock() {
     blocked = !blocked;
-
-    if (blocked) {
-      requestPending = false;
-    }
-
     notifyListeners();
   }
 
@@ -55,7 +43,6 @@ class DemoSocialState extends ChangeNotifier {
 
   void reset() {
     liked = false;
-    requestPending = false;
     blocked = false;
     postsHidden = false;
     notifyListeners();

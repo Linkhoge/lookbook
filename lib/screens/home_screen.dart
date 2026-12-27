@@ -13,6 +13,7 @@ import '../models/in_app_notification.dart';
 import '../services/demo_social_state.dart';
 import '../services/in_app_notification_service.dart';
 
+import 'friend_circles_screen.dart';
 import 'profile_screen.dart';
 import 'radar_challenge.dart';
 import 'welcome_screen.dart';
@@ -705,54 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _friends() {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Friends',
-          style: TextStyle(
-            color: _ink,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Demo requests are not sent to real accounts.',
-          style: TextStyle(
-            color: _muted,
-            fontSize: 12,
-          ),
-        ),
-        const SizedBox(height: 20),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          onTap: _openStudent,
-          leading: const CircleAvatar(
-            child: Text('S'),
-          ),
-          title: const Text('Student'),
-          subtitle: Text(
-            _social.blocked
-                ? 'Blocked'
-                : _social.requestPending
-                    ? '@student · Request pending'
-                    : '@student · Demo account',
-          ),
-          trailing: _social.blocked
-              ? TextButton(
-                  onPressed: _social.toggleBlock,
-                  child: const Text('Unblock'),
-                )
-              : TextButton(
-                  onPressed: _social.toggleRequest,
-                  child: Text(
-                    _social.requestPending ? 'Cancel' : 'Add',
-                  ),
-                ),
-        ),
-      ],
-    );
+    return const FriendCirclesScreen();
   }
 
   Widget _feed() {

@@ -470,6 +470,9 @@ class _SignUpScreenState extends State<SignUpScreen>
       final username = _usernameFor(user);
       final reference =
           FirebaseFirestore.instance.collection('users').doc(uid);
+      final publicProfile = FirebaseFirestore.instance
+          .collection('publicProfiles')
+          .doc(uid);
 
       await FirebaseFirestore.instance.runTransaction<void>(
         (transaction) async {
@@ -483,6 +486,11 @@ class _SignUpScreenState extends State<SignUpScreen>
             final name = existing.data()?['username'];
 
             if (name is String && name.trim().isNotEmpty) {
+              final cleanName = name.trim();
+              transaction.set(publicProfile, {
+                'username': cleanName,
+                'usernameLower': cleanName.toLowerCase(),
+              });
               return;
             }
 
@@ -499,6 +507,10 @@ class _SignUpScreenState extends State<SignUpScreen>
             'username': username,
             'email': email,
             'createdAt': FieldValue.serverTimestamp(),
+          });
+          transaction.set(publicProfile, {
+            'username': username,
+            'usernameLower': username.toLowerCase(),
           });
         },
       );

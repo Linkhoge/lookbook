@@ -198,50 +198,6 @@ class ProfileBody extends StatelessWidget {
                 height: 1.5,
               ),
             ),
-            if (data.isDemo) ...[
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  onPressed: social.blocked
-                      ? null
-                      : () {
-                          social.toggleRequest();
-                          _message(
-                            context,
-                            social.requestPending
-                                ? 'Demo friend request sent.'
-                                : 'Demo friend request cancelled.',
-                          );
-                        },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _ink,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                  icon: Icon(
-                    social.requestPending
-                        ? Icons.schedule_outlined
-                        : Icons.person_add_alt_1_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    social.blocked
-                        ? 'Blocked'
-                        : social.requestPending
-                            ? 'Request sent · Cancel'
-                            : 'Add friend',
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Demo profile · requests are local to this session.',
-                style: TextStyle(color: _muted, fontSize: 11),
-              ),
-            ],
             const SizedBox(height: 24),
             const Divider(color: _line, height: 1),
             _detail('Campus', data.campus),
