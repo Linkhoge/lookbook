@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class CameraScreen extends StatefulWidget {
@@ -55,7 +56,7 @@ class _CameraScreenState extends State<CameraScreen>
       candidate = controller;
 
       await controller.initialize();
-      await controller.setFlashMode(_flashMode);
+      if (!kIsWeb) await controller.setFlashMode(_flashMode);
       if (!mounted) {
         await controller.dispose();
         return;
@@ -70,19 +71,25 @@ class _CameraScreenState extends State<CameraScreen>
       if (candidate != null) unawaited(candidate.dispose());
       if (mounted) {
         setState(() {
-          _error = switch (error.code) {
-            'CameraAccessDenied' =>
-              'Allow camera access in settings to use LookBook.',
-            'CameraAccessDeniedWithoutPrompt' =>
-              'Allow camera access in settings to use LookBook.',
-            _ => 'The camera could not be opened. Try again.',
-          };
+          _error = kIsWeb
+              ? 'allow webcam access in your browser and check that no other app is using it'
+              : switch (error.code) {
+                  'CameraAccessDenied' =>
+                    'allow camera access in settings to use lookbook',
+                  'CameraAccessDeniedWithoutPrompt' =>
+                    'allow camera access in settings to use lookbook',
+                  _ => 'the camera could not be opened. try again',
+                };
         });
       }
     } catch (_) {
       if (candidate != null) unawaited(candidate.dispose());
       if (mounted) {
-        setState(() => _error = 'The camera could not be opened. Try again.');
+        setState(() {
+          _error = kIsWeb
+              ? 'allow webcam access in your browser and check that no other app is using it'
+              : 'the camera could not be opened. try again';
+        });
       }
     } finally {
       _starting = false;
