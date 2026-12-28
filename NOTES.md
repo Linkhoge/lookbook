@@ -23,8 +23,6 @@ not finished yet.
 
 ## What needs fixing
 
-- The notification is triggered, but the banner gives an error when
-  trying to show it. This still needs fixing.
 - Likes, hidden posts and blocks are only saved for the current session.
 - Camera drafts are only kept for the current session.
 - Firestore rules need to be deployed for friend requests and circles to work.
@@ -43,7 +41,7 @@ not finished yet.
 - demo_social_state.dart — handles demo likes, blocking and hiding posts.
 - friend_circle_service.dart — handles username search and friend requests.
 - in_app_notification_service.dart — sends notification events to the
-  in-app banner. The banner still has a display bug that needs fixing.
+  in-app banner.
 
 ## Iteration 2
 

@@ -153,13 +153,21 @@ IconData _icon(InAppNotificationType type) {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Dismiss notification',
-                onPressed: _dismiss,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Color(0xFF7D818B),
-                  size: 18,
+              Semantics(
+                button: true,
+                label: 'dismiss notification',
+                child: InkWell(
+                  onTap: _dismiss,
+                  borderRadius: BorderRadius.circular(22),
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFF7D818B),
+                      size: 18,
+                    ),
+                  ),
                 ),
               ),
             ],
