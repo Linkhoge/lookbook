@@ -67,32 +67,42 @@ class FriendCircleService {
     final senderUid = _uid;
     if (recipientUid == senderUid) return 'pending';
 
-    final reverse = _requests.doc('${recipientUid}_$senderUid');
-    final reverseSnapshot = await reverse.get();
-    final reverseStatus = reverseSnapshot.data()?['status'];
-    if (reverseStatus == 'accepted') return 'accepted';
-    if (reverseStatus == 'pending') {
-      await reverse.update({
-        'status': 'accepted',
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-      return 'accepted';
+    final reverseRequests = await _requests
+        .where('senderUid', isEqualTo: recipientUid)
+        .where('recipientUid', isEqualTo: senderUid)
+        .limit(1)
+        .get();
+    if (reverseRequests.docs.isNotEmpty) {
+      final reverse = reverseRequests.docs.first;
+      final reverseStatus = reverse.data()['status'];
+      if (reverseStatus == 'accepted') return 'accepted';
+      if (reverseStatus == 'pending') {
+        await reverse.reference.update({
+          'status': 'accepted',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        return 'accepted';
+      }
     }
 
-    final ref = _requests.doc('${senderUid}_$recipientUid');
-    final existing = await ref.get();
-    final status = existing.data()?['status'];
-    if (status == 'pending' || status == 'accepted') return status as String;
+    final existingRequests = await _requests
+        .where('senderUid', isEqualTo: senderUid)
+        .where('recipientUid', isEqualTo: recipientUid)
+        .limit(1)
+        .get();
+    if (existingRequests.docs.isNotEmpty) {
+      final existing = existingRequests.docs.first;
+      final status = existing.data()['status'];
+      if (status == 'pending' || status == 'accepted') return status as String;
 
-    if (existing.exists) {
-      await ref.update({
+      await existing.reference.update({
         'status': 'pending',
         'updatedAt': FieldValue.serverTimestamp(),
       });
       return 'pending';
     }
 
-    await ref.set({
+    await _requests.doc('${senderUid}_$recipientUid').set({
       'senderUid': senderUid,
       'senderName': senderName,
       'recipientUid': recipientUid,

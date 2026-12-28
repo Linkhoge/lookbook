@@ -25,7 +25,6 @@ not finished yet.
 
 - Likes, hidden posts and blocks are only saved for the current session.
 - Camera drafts are only kept for the current session.
-- Firestore rules need to be deployed for friend requests and circles to work.
 - The feed still uses a placeholder image.
 
 ## What needs adding
