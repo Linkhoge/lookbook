@@ -26,6 +26,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>LookBook uses the camera to take outfit photos.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>LookBook shows your location above the camera button.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

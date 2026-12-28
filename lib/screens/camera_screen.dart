@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key});
@@ -22,17 +23,30 @@ class _CameraScreenState extends State<CameraScreen>
   bool _starting = false;
   bool _takingPicture = false;
   String? _error;
+  int _cameraGeneration = 0;
+  bool _restartAfterStart = false;
+  String _locationLabel = 'getting gps';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_startCamera());
+    unawaited(_startCameraAndLocation());
+  }
+
+  Future<void> _startCameraAndLocation() async {
+    await _startCamera();
+    if (mounted) await _loadLocation();
   }
 
   Future<void> _startCamera() async {
-    if (_starting || !mounted) return;
+    if (!mounted) return;
+    if (_starting) {
+      _restartAfterStart = true;
+      return;
+    }
     _starting = true;
+    final generation = ++_cameraGeneration;
     CameraController? candidate;
 
     try {
@@ -57,6 +71,12 @@ class _CameraScreenState extends State<CameraScreen>
 
       await controller.initialize();
       if (!kIsWeb) await controller.setFlashMode(_flashMode);
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (generation != _cameraGeneration ||
+          (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
+        await controller.dispose();
+        return;
+      }
       if (!mounted) {
         await controller.dispose();
         return;
@@ -93,6 +113,43 @@ class _CameraScreenState extends State<CameraScreen>
       }
     } finally {
       _starting = false;
+      if (_restartAfterStart && mounted) {
+        _restartAfterStart = false;
+        unawaited(_startCamera());
+      }
+    }
+  }
+
+  Future<void> _loadLocation() async {
+    if (mounted) setState(() => _locationLabel = 'getting gps');
+
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (mounted) setState(() => _locationLabel = 'gps off');
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      if (!mounted) return;
+
+      setState(() {
+        _locationLabel =
+            '${position.latitude.toStringAsFixed(3)} · '
+            '${position.longitude.toStringAsFixed(3)}';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _locationLabel = 'gps unavailable');
     }
   }
 
@@ -101,10 +158,15 @@ class _CameraScreenState extends State<CameraScreen>
     final controller = _controller;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
-      _controller = null;
+      _cameraGeneration++;
+      if (mounted) setState(() => _controller = null);
       if (controller != null) unawaited(controller.dispose());
     } else if (state == AppLifecycleState.resumed && _controller == null) {
-      unawaited(_startCamera());
+      if (_starting) {
+        _restartAfterStart = true;
+      } else {
+        unawaited(_startCamera());
+      }
     }
   }
 
@@ -192,6 +254,40 @@ class _CameraScreenState extends State<CameraScreen>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _locationChip() {
+    return Semantics(
+      label: 'camera location: $_locationLabel',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.black54,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.my_location_rounded,
+              color: Colors.white,
+              size: 14,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              _locationLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -302,37 +398,44 @@ class _CameraScreenState extends State<CameraScreen>
                 const Spacer(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(32, 0, 32, 28),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const SizedBox(width: 56),
-                      GestureDetector(
-                        onTap: _takePicture,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 100),
-                          opacity: _takingPicture ? 0.6 : 1,
-                          child: Container(
-                            width: 76,
-                            height: 76,
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: _gold, width: 3),
-                            ),
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
+                      _locationChip(),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 56),
+                          GestureDetector(
+                            onTap: _takePicture,
+                            child: AnimatedOpacity(
+                              duration: const Duration(milliseconds: 100),
+                              opacity: _takingPicture ? 0.6 : 1,
+                              child: Container(
+                                width: 76,
+                                height: 76,
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: _gold, width: 3),
+                                ),
+                                child: Container(
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      _control(
-                        icon: Icons.flip_camera_android_outlined,
-                        label: 'FLIP',
-                        onPressed: _switchCamera,
+                          _control(
+                            icon: Icons.flip_camera_android_outlined,
+                            label: 'FLIP',
+                            onPressed: _switchCamera,
+                          ),
+                        ],
                       ),
                     ],
                   ),
