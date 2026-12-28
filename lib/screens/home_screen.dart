@@ -895,6 +895,83 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Widget _navItem(int index, IconData icon, String label) {
+    final selected = _tab == index;
+    final color = selected ? _ink : _muted;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tab = index),
+        child: SizedBox(
+          height: 68,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 21, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cameraNavItem() {
+    return Expanded(
+      child: Center(
+        child: InkWell(
+          onTap: _openCamera,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: _ink,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x220E1622),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'snap',
+                  style: TextStyle(
+                    color: _ink,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -907,61 +984,18 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Expanded(child: _body()),
                 SizedBox(
-                  height: 66,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: [
-                      BottomNavigationBar(
-                        currentIndex: _tab,
-                        onTap: (index) => setState(() => _tab = index),
-                        type: BottomNavigationBarType.fixed,
-                        backgroundColor: Colors.white,
-                        selectedItemColor: _ink,
-                        unselectedItemColor: _muted,
-                        selectedFontSize: 10,
-                        unselectedFontSize: 10,
-                        elevation: 0,
-                        items: const [
-                          BottomNavigationBarItem(
-                            icon: Icon(Icons.home_outlined),
-                            label: 'Home',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: Icon(Icons.checkroom_outlined),
-                            label: 'Wardrobe',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: Icon(Icons.menu_book_outlined),
-                            label: 'Lookbook',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: Icon(Icons.person_outline),
-                            label: 'Profile',
-                          ),
-                        ],
-                      ),
-                      Positioned(
-                        top: 0,
-                        child: Material(
-                          color: _ink,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            onTap: _openCamera,
-                            customBorder: const CircleBorder(),
-                            child: const SizedBox(
-                              width: 54,
-                              height: 54,
-                              child: Icon(
-                                Icons.camera_alt_outlined,
-                                color: Colors.white,
-                                size: 25,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  height: 68,
+                  child: ColoredBox(
+                    color: Colors.white,
+                    child: Row(
+                      children: [
+                        _navItem(0, Icons.home_outlined, 'home'),
+                        _navItem(1, Icons.checkroom_outlined, 'wardrobe'),
+                        _cameraNavItem(),
+                        _navItem(2, Icons.menu_book_outlined, 'lookbook'),
+                        _navItem(3, Icons.person_outline, 'profile'),
+                      ],
+                    ),
                   ),
                 ),
               ],
