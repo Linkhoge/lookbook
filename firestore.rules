@@ -76,5 +76,33 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    function acceptedFriend(uid) {
+      return exists(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid))
+        && get(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid)).data.status == 'accepted'
+        || exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid)).data.status == 'accepted';
+    }
+
+    match /sharedPosts/{postId} {
+      allow create: if verifiedStudent()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() > 0
+        && request.resource.data.caption.size() <= 500
+        && request.resource.data.audience in ['campus', 'friends']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'authorUid', 'authorName', 'caption', 'audience', 'createdAt'
+        ]);
+      allow read: if verifiedStudent()
+        && (resource.data.authorUid == request.auth.uid
+          || resource.data.audience == 'campus'
+          || (resource.data.audience == 'friends'
+            && acceptedFriend(resource.data.authorUid)));
+      allow update, delete: if verifiedStudent()
+        && resource.data.authorUid == request.auth.uid;
+    }
   }
 }

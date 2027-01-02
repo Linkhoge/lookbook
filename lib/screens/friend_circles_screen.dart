@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../services/friend_circle_service.dart';
 
 class FriendCirclesScreen extends StatefulWidget {
-  const FriendCirclesScreen({super.key});
+  const FriendCirclesScreen({super.key, this.topContent});
+
+  final Widget? topContent;
 
   @override
   State<FriendCirclesScreen> createState() => _FriendCirclesScreenState();
@@ -249,6 +251,7 @@ class _FriendCirclesScreenState extends State<FriendCirclesScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (widget.topContent != null) widget.topContent!,
         const Text(
           'Friends',
           style: TextStyle(

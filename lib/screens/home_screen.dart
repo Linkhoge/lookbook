@@ -7,12 +7,14 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/in_app_notification.dart';
 import '../services/demo_social_state.dart';
 import '../services/in_app_notification_service.dart';
+import '../services/sharing_service.dart';
 
 import 'camera_screen.dart';
 import 'friend_circles_screen.dart';
@@ -47,6 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _gold = Color(0xFFCCA251);
 
   final _social = DemoSocialState.instance;
+  final _sharing = SharingService();
+  late final _campusPosts = _sharing.campusPosts();
+  late final _friendPosts = _sharing.friendPosts();
   final List<_HeartBurst> _hearts = [];
   XFile? _cameraDraft;
 
@@ -59,6 +64,72 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _signingOut = false;
 
   Offset _doubleTapPosition = const Offset(120, 120);
+
+  Future<void> _sharePost() async {
+    final controller = TextEditingController();
+    var audience = 'campus';
+    var saving = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          title: const Text('share a fit'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 500,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: 'what are you wearing?',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              DropdownButtonFormField<String>(
+                value: audience,
+                decoration: const InputDecoration(labelText: 'share with'),
+                items: const [
+                  DropdownMenuItem(value: 'campus', child: Text('campus')),
+                  DropdownMenuItem(value: 'friends', child: Text('friend circle')),
+                ],
+                onChanged: saving
+                    ? null
+                    : (value) => updateDialog(() => audience = value ?? 'campus'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      updateDialog(() => saving = true);
+                      try {
+                        await _sharing.share(
+                          caption: controller.text,
+                          audience: audience,
+                        );
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        if (mounted) _message('post shared');
+                      } catch (_) {
+                        updateDialog(() => saving = false);
+                        if (mounted) _message('could not share this post');
+                      }
+                    },
+              child: Text(saving ? 'sharing' : 'share'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
 
   void _log(String text) {
     debugPrint('[TEST MESSAGE] $text');
@@ -315,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: const Text('Outfit post'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _message('Posting is not connected yet.');
+                    _sharePost();
                   },
                 ),
               ],
@@ -718,8 +789,68 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _sharedCampusPosts() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _campusPosts,
+      builder: (context, snapshot) {
+        if (snapshot.hasError || !snapshot.hasData) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (final doc in snapshot.data!.docs)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: _line),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('@${doc.data()['authorName'] ?? 'student'}', style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Text(doc.data()['caption'] as String? ?? '', style: const TextStyle(color: _ink)),
+                    const SizedBox(height: 8),
+                    const Text('shared with campus', style: TextStyle(color: _muted, fontSize: 11)),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _friends() {
-    return const FriendCirclesScreen();
+    return FriendCirclesScreen(topContent: _sharedFriendPosts());
+  }
+
+  Widget _sharedFriendPosts() {
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      stream: _friendPosts,
+      builder: (context, snapshot) {
+        if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('fits from your circle', style: TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+              for (final doc in snapshot.data!)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('@${doc.data()['authorName'] ?? 'student'}'),
+                  subtitle: Text(doc.data()['caption'] as String? ?? ''),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _cameraDraftCard() {
@@ -799,6 +930,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return ListView(
       children: [
+        _sharedCampusPosts(),
         _cameraDraftCard(),
         _challengeBanner(),
         if (_social.blocked || _social.postsHidden)
