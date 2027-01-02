@@ -91,7 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               DropdownButtonFormField<String>(
-                value: audience,
+                initialValue: audience,
                 decoration: const InputDecoration(labelText: 'share with'),
                 items: const [
                   DropdownMenuItem(value: 'campus', child: Text('campus')),
@@ -167,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: reason,
+                initialValue: reason,
                 items: const [
                   DropdownMenuItem(value: 'spam', child: Text('spam')),
                   DropdownMenuItem(value: 'harassment', child: Text('harassment')),
