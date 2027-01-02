@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import '../models/in_app_notification.dart';
 import '../services/demo_social_state.dart';
 import '../services/in_app_notification_service.dart';
+import '../services/moderation_service.dart';
 import '../services/sharing_service.dart';
 
 import 'camera_screen.dart';
@@ -50,8 +51,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final _social = DemoSocialState.instance;
   final _sharing = SharingService();
+  final _moderation = ModerationService();
   late final _campusPosts = _sharing.campusPosts();
   late final _friendPosts = _sharing.friendPosts();
+  late final _blockedUsers = _moderation.blockedUsers();
   final List<_HeartBurst> _hearts = [];
   XFile? _cameraDraft;
 
@@ -129,6 +132,88 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     controller.dispose();
+  }
+
+  Future<void> _blockUser(String uid) async {
+    final shouldBlock = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('block this student?'),
+        content: const Text('their shared posts will be hidden from your feeds.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('block')),
+        ],
+      ),
+    );
+    if (shouldBlock != true) return;
+    try {
+      await _moderation.block(uid);
+      if (mounted) _message('student blocked');
+    } catch (_) {
+      if (mounted) _message('could not block this student');
+    }
+  }
+
+  Future<void> _reportPost(String postId, String uid) async {
+    var reason = 'spam';
+    final details = TextEditingController();
+    final submit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          title: const Text('report post'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: reason,
+                items: const [
+                  DropdownMenuItem(value: 'spam', child: Text('spam')),
+                  DropdownMenuItem(value: 'harassment', child: Text('harassment')),
+                  DropdownMenuItem(value: 'inappropriate', child: Text('inappropriate content')),
+                  DropdownMenuItem(value: 'other', child: Text('other')),
+                ],
+                onChanged: (value) => updateDialog(() => reason = value ?? 'spam'),
+              ),
+              TextField(controller: details, maxLength: 500, maxLines: 3, decoration: const InputDecoration(hintText: 'details (optional)')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('send report')),
+          ],
+        ),
+      ),
+    );
+    if (submit == true) {
+      try {
+        await _moderation.report(
+          targetUid: uid,
+          targetType: 'post',
+          targetId: postId,
+          reason: reason,
+          details: details.text,
+        );
+        if (mounted) _message('report sent to the moderation team');
+      } catch (_) {
+        if (mounted) _message('could not send the report');
+      }
+    }
+    details.dispose();
+  }
+
+  Widget _postOptions(String postId, String uid) {
+    return PopupMenuButton<String>(
+      onSelected: (action) {
+        if (action == 'report') _reportPost(postId, uid);
+        if (action == 'block') _blockUser(uid);
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'report', child: Text('report post')),
+        PopupMenuItem(value: 'block', child: Text('block student')),
+      ],
+    );
   }
 
   void _log(String text) {
@@ -794,30 +879,44 @@ class _HomeScreenState extends State<HomeScreen> {
       stream: _campusPosts,
       builder: (context, snapshot) {
         if (snapshot.hasError || !snapshot.hasData) return const SizedBox.shrink();
-        return Column(
-          children: [
-            for (final doc in snapshot.data!.docs)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: _line),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('@${doc.data()['authorName'] ?? 'student'}', style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 8),
-                    Text(doc.data()['caption'] as String? ?? '', style: const TextStyle(color: _ink)),
-                    const SizedBox(height: 8),
-                    const Text('shared with campus', style: TextStyle(color: _muted, fontSize: 11)),
-                  ],
-                ),
-              ),
-          ],
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _blockedUsers,
+          builder: (context, blocks) {
+            final blocked = blocks.data?.docs.map((doc) => doc.id).toSet() ?? {};
+            final posts = snapshot.data!.docs.where(
+              (doc) => !blocked.contains(doc.data()['authorUid']),
+            );
+            return Column(
+              children: [
+                for (final doc in posts)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: _line),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text('@${doc.data()['authorName'] ?? 'student'}', style: const TextStyle(color: _ink, fontWeight: FontWeight.w600))),
+                            _postOptions(doc.id, doc.data()['authorUid'] as String? ?? ''),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(doc.data()['caption'] as String? ?? '', style: const TextStyle(color: _ink)),
+                        const SizedBox(height: 8),
+                        const Text('shared with campus', style: TextStyle(color: _muted, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
         );
       },
     );
@@ -834,20 +933,31 @@ class _HomeScreenState extends State<HomeScreen> {
         if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
           return const SizedBox.shrink();
         }
-        return Padding(
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _blockedUsers,
+          builder: (context, blocks) {
+            final blocked = blocks.data?.docs.map((doc) => doc.id).toSet() ?? {};
+            final posts = snapshot.data!
+                .where((doc) => !blocked.contains(doc.data()['authorUid']))
+                .toList();
+            if (posts.isEmpty) return const SizedBox.shrink();
+            return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('fits from your circle', style: TextStyle(color: _ink, fontWeight: FontWeight.w600)),
-              for (final doc in snapshot.data!)
+              for (final doc in posts)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('@${doc.data()['authorName'] ?? 'student'}'),
                   subtitle: Text(doc.data()['caption'] as String? ?? ''),
+                  trailing: _postOptions(doc.id, doc.data()['authorUid'] as String? ?? ''),
                 ),
             ],
           ),
+            );
+          },
         );
       },
     );

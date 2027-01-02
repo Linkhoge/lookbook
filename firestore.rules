@@ -12,6 +12,10 @@ service cloud.firestore {
         && request.auth.token.email.matches('(?i)^[^@]+@setu\\.ie$');
     }
 
+    function isAdmin() {
+      return verifiedStudent() && request.auth.token.admin == true;
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -103,6 +107,46 @@ service cloud.firestore {
             && acceptedFriend(resource.data.authorUid)));
       allow update, delete: if verifiedStudent()
         && resource.data.authorUid == request.auth.uid;
+    }
+
+    match /users/{uid}/blocked/{targetUid} {
+      allow read: if verifiedStudent() && request.auth.uid == uid;
+      allow create: if verifiedStudent()
+        && request.auth.uid == uid
+        && targetUid != uid
+        && request.resource.data.keys().hasOnly(['targetUid', 'createdAt'])
+        && request.resource.data.targetUid == targetUid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if verifiedStudent() && request.auth.uid == uid;
+      allow update: if false;
+    }
+
+    match /reports/{reportId} {
+      allow create: if verifiedStudent()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.targetType in ['post', 'user']
+        && request.resource.data.reason in [
+          'spam', 'harassment', 'inappropriate', 'other'
+        ]
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 500
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'reporterUid', 'targetUid', 'targetType', 'targetId',
+          'reason', 'details', 'status', 'createdAt'
+        ]);
+      allow read: if isAdmin()
+        || (verifiedStudent() && resource.data.reporterUid == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'moderatorNote', 'reviewedAt'])
+        && request.resource.data.status in ['open', 'reviewed', 'dismissed', 'actioned']
+        && request.resource.data.moderatorNote is string
+        && request.resource.data.moderatorNote.size() <= 1000;
+      allow delete: if false;
     }
   }
 }
