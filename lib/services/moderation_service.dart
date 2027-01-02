@@ -50,4 +50,28 @@ class ModerationService {
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> openReports() {
+    return _firestore
+        .collection('reports')
+        .where('status', isEqualTo: 'open')
+        .orderBy('createdAt', descending: true)
+        .limit(100)
+        .snapshots();
+  }
+
+  Future<void> updateReport({
+    required String reportId,
+    required String status,
+    required String moderatorNote,
+  }) async {
+    if (!const {'reviewed', 'dismissed', 'actioned'}.contains(status)) {
+      throw ArgumentError.value(status, 'status');
+    }
+    await _firestore.collection('reports').doc(reportId).update({
+      'status': status,
+      'moderatorNote': moderatorNote.trim(),
+      'reviewedAt': FieldValue.serverTimestamp(),
+    });
+  }
 }

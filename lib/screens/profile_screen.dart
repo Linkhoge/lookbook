@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../services/demo_social_state.dart';
 import '../services/friend_circle_service.dart';
+import 'moderation_panel_screen.dart';
 
 class ProfileData {
   const ProfileData({
@@ -204,6 +205,7 @@ class ProfileBody extends StatelessWidget {
               const Divider(color: _line, height: 1),
               const SizedBox(height: 16),
               const ProfileVisibilityControl(),
+              const ModeratorPanelLink(),
             ],
             const Divider(color: _line, height: 1),
             if (data.isDemo) ...[
@@ -262,6 +264,35 @@ class ProfileVisibilityControl extends StatefulWidget {
   @override
   State<ProfileVisibilityControl> createState() =>
       _ProfileVisibilityControlState();
+}
+
+class ModeratorPanelLink extends StatelessWidget {
+  const ModeratorPanelLink({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return const SizedBox.shrink();
+    return FutureBuilder(
+      future: user.getIdTokenResult(),
+      builder: (context, snapshot) {
+        if (snapshot.data?.claims?['admin'] != true) {
+          return const SizedBox.shrink();
+        }
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.shield_outlined),
+          title: const Text('moderation panel'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ModerationPanelScreen(),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _ProfileVisibilityControlState extends State<ProfileVisibilityControl> {
