@@ -48,15 +48,27 @@ class FriendCircleService {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> incomingRequests() {
-    return _requests.where('recipientUid', isEqualTo: _uid).snapshots();
+    return _requests
+        .where('recipientUid', isEqualTo: _uid)
+        .where('status', isEqualTo: 'pending')
+        .limit(100)
+        .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> outgoingRequests() {
-    return _requests.where('senderUid', isEqualTo: _uid).snapshots();
+    return _requests
+        .where('senderUid', isEqualTo: _uid)
+        .where('status', isEqualTo: 'pending')
+        .limit(100)
+        .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> friends() {
-    return _requests.where('participants', arrayContains: _uid).snapshots();
+    return _requests
+        .where('participants', arrayContains: _uid)
+        .where('status', isEqualTo: 'accepted')
+        .limit(100)
+        .snapshots();
   }
 
   Future<String> sendRequest({
