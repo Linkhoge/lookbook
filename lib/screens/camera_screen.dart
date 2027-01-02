@@ -46,6 +46,7 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
     _starting = true;
+    if (mounted) setState(() => _error = null);
     final generation = ++_cameraGeneration;
     CameraController? candidate;
 
@@ -113,8 +114,9 @@ class _CameraScreenState extends State<CameraScreen>
       }
     } finally {
       _starting = false;
-      if (_restartAfterStart && mounted) {
-        _restartAfterStart = false;
+      final restart = _restartAfterStart && _controller == null && mounted;
+      _restartAfterStart = false;
+      if (restart) {
         unawaited(_startCamera());
       }
     }
@@ -354,8 +356,15 @@ class _CameraScreenState extends State<CameraScreen>
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton(
-                            onPressed: _startCamera,
-                            child: const Text('Try again'),
+                            onPressed: _starting ? null : _startCamera,
+                            child: _starting
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('try again'),
                           ),
                         ],
                       ),
