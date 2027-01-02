@@ -25,9 +25,13 @@ class FriendCircleService {
     if (username is! String || username.trim().isEmpty) return;
 
     final cleanName = username.trim();
+    final visibility = profile.data()?['profileVisibility'] == 'private'
+        ? 'private'
+        : 'campus';
     await _firestore.collection('publicProfiles').doc(uid).set({
       'username': cleanName,
       'usernameLower': cleanName.toLowerCase(),
+      'visibility': visibility,
     });
   }
 
@@ -39,12 +43,37 @@ class FriendCircleService {
 
     final result = await _firestore
         .collection('publicProfiles')
+        .where('visibility', isEqualTo: 'campus')
         .where('usernameLower', isGreaterThanOrEqualTo: query)
         .where('usernameLower', isLessThan: '$query\uf8ff')
         .limit(20)
         .get();
 
     return result.docs.where((doc) => doc.id != _uid).toList();
+  }
+
+  Future<void> setProfileVisibility(String visibility) async {
+    if (!const {'campus', 'private'}.contains(visibility)) {
+      throw ArgumentError.value(visibility, 'visibility');
+    }
+
+    final uid = _uid;
+    final userRef = _firestore.collection('users').doc(uid);
+    final publicRef = _firestore.collection('publicProfiles').doc(uid);
+    final user = await userRef.get();
+    final username = user.data()?['username'];
+    if (username is! String || username.trim().isEmpty) {
+      throw StateError('A username is required to update profile visibility.');
+    }
+
+    final batch = _firestore.batch()
+      ..set(userRef, {'profileVisibility': visibility}, SetOptions(merge: true))
+      ..set(publicRef, {
+        'username': username.trim(),
+        'usernameLower': username.trim().toLowerCase(),
+        'visibility': visibility,
+      });
+    await batch.commit();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> incomingRequests() {

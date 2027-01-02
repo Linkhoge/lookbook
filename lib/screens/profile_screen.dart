@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/demo_social_state.dart';
+import '../services/friend_circle_service.dart';
 
 class ProfileData {
   const ProfileData({
@@ -160,10 +161,7 @@ class ProfileBody extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         data.handle,
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 13,
-                        ),
+                        style: const TextStyle(color: _muted, fontSize: 13),
                       ),
                     ],
                   ),
@@ -192,21 +190,21 @@ class ProfileBody extends StatelessWidget {
             const SizedBox(height: 18),
             Text(
               data.bio,
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 14,
-                height: 1.5,
-              ),
+              style: const TextStyle(color: _ink, fontSize: 14, height: 1.5),
             ),
             const SizedBox(height: 24),
             const Divider(color: _line, height: 1),
             _detail('Campus', data.campus),
             _detail('Joined', data.joined),
             _detail('Fits', '${data.fits}'),
-            if (data.emailVerified)
-              _detail('Account', 'Email verified'),
+            if (data.emailVerified) _detail('Account', 'Email verified'),
             if (data.email != null && data.email!.isNotEmpty)
               _detail('Email', data.email!),
+            if (!data.isDemo) ...[
+              const Divider(color: _line, height: 1),
+              const SizedBox(height: 16),
+              const ProfileVisibilityControl(),
+            ],
             const Divider(color: _line, height: 1),
             if (data.isDemo) ...[
               const SizedBox(height: 22),
@@ -231,8 +229,8 @@ class ProfileBody extends StatelessWidget {
                   social.blocked
                       ? 'This account is blocked.'
                       : social.postsHidden
-                          ? 'Posts hidden.'
-                          : 'Demo outfit photo',
+                      ? 'Posts hidden.'
+                      : 'Demo outfit photo',
                   style: const TextStyle(color: _muted, fontSize: 12),
                 ),
               ),
@@ -258,6 +256,103 @@ class ProfileBody extends StatelessWidget {
   }
 }
 
+class ProfileVisibilityControl extends StatefulWidget {
+  const ProfileVisibilityControl({super.key});
+
+  @override
+  State<ProfileVisibilityControl> createState() =>
+      _ProfileVisibilityControlState();
+}
+
+class _ProfileVisibilityControlState extends State<ProfileVisibilityControl> {
+  final _service = FriendCircleService();
+  String _visibility = 'campus';
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+      if (!mounted) return;
+      setState(() {
+        _visibility = snapshot.data()?['profileVisibility'] == 'private'
+            ? 'private'
+            : 'campus';
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save(String value) async {
+    if (_saving || value == _visibility) return;
+    setState(() => _saving = true);
+    try {
+      await _service.setProfileVisibility(value);
+      if (!mounted) return;
+      setState(() => _visibility = value);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('profile is now $value')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('could not update profile visibility')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'profile visibility',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'campus profiles can appear in student search. private profiles stay out of search.',
+          style: TextStyle(color: Color(0xFF7D818B), fontSize: 12),
+        ),
+        if (_loading)
+          const LinearProgressIndicator()
+        else
+          DropdownButton<String>(
+            value: _visibility,
+            isExpanded: true,
+            onChanged: _saving
+                ? null
+                : (value) {
+                    if (value != null) _save(value);
+                  },
+            items: const [
+              DropdownMenuItem(
+                value: 'campus',
+                child: Text('visible to campus'),
+              ),
+              DropdownMenuItem(value: 'private', child: Text('private')),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.data});
 
@@ -272,10 +367,7 @@ class ProfileScreen extends StatelessWidget {
         foregroundColor: const Color(0xFF1B2432),
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text(
-          data.handle,
-          style: const TextStyle(fontSize: 15),
-        ),
+        title: Text(data.handle, style: const TextStyle(fontSize: 15)),
       ),
       body: SafeArea(
         child: Center(

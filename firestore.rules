@@ -17,12 +17,16 @@ service cloud.firestore {
     }
 
     match /publicProfiles/{uid} {
-      allow read: if verifiedStudent();
+      allow read: if verifiedStudent()
+        && (request.auth.uid == uid || resource.data.visibility == 'campus');
       allow create, update: if verifiedStudent()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['username', 'usernameLower'])
+        && request.resource.data.keys().hasOnly([
+          'username', 'usernameLower', 'visibility'
+        ])
         && request.resource.data.username is string
-        && request.resource.data.usernameLower is string;
+        && request.resource.data.usernameLower is string
+        && request.resource.data.visibility in ['campus', 'private'];
       allow delete: if verifiedStudent() && request.auth.uid == uid;
     }
 

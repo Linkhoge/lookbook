@@ -487,9 +487,13 @@ class _SignUpScreenState extends State<SignUpScreen>
 
             if (name is String && name.trim().isNotEmpty) {
               final cleanName = name.trim();
+              final visibility = existing.data()?['profileVisibility'] == 'private'
+                  ? 'private'
+                  : 'campus';
               transaction.set(publicProfile, {
                 'username': cleanName,
                 'usernameLower': cleanName.toLowerCase(),
+                'visibility': visibility,
               });
               return;
             }
@@ -507,10 +511,12 @@ class _SignUpScreenState extends State<SignUpScreen>
             'username': username,
             'email': email,
             'createdAt': FieldValue.serverTimestamp(),
+            'profileVisibility': 'campus',
           });
           transaction.set(publicProfile, {
             'username': username,
             'usernameLower': username.toLowerCase(),
+            'visibility': 'campus',
           });
         },
       );
